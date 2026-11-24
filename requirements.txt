@@ -1,0 +1,16 @@
+numpy>=1.26,<3
+pandas>=2.2,<4
+matplotlib>=3.8,<4
+opencv-python-headless>=4.9,<5
+h5py>=3.10,<4
+mne>=1.6,<2
+notebook>=7,<8
+nbclient>=0.10,<1
+nbformat>=5.10,<6
+jupyter-client>=8,<9
+ipykernel>=6.29,<8
+pytest>=8,<10
+# Imports directs des lecteurs et adaptateurs, sans pile YOLO installée.
+torch>=2.5,<3
+Pillow>=10,<14
+scipy>=1.10,<2

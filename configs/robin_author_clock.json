@@ -1,0 +1,61 @@
+{
+  "commit": "9ddbc04b6d9486ef9f99b311e0ff3f94344645c5",
+  "source_sha256": "aaae5b9dbac7e8451be30e23f96ea7689934167d6fed99e91d238f33931b763a",
+  "source_url": "https://raw.githubusercontent.com/mackelab/neonatal_apnea_prediction/9ddbc04b6d9486ef9f99b311e0ff3f94344645c5/src/neonatal_utils.py",
+  "signal_type": {
+    "EKG": [
+      "EKG",
+      200
+    ],
+    "Pleth Radical": [
+      "PR",
+      100
+    ],
+    "Nasal Pressure": [
+      "NP",
+      200
+    ],
+    "Thorax": [
+      "Thorax",
+      50
+    ],
+    "Abdomen": [
+      "Abdomen",
+      50
+    ],
+    "Sentec PCO2": [
+      "PCO2",
+      2
+    ],
+    "SpO2 Radical": [
+      "SpO2",
+      2
+    ],
+    "Heart Rate B2B": [
+      "HR",
+      1
+    ],
+    "Heart rate B2B": [
+      "HR",
+      1
+    ]
+  },
+  "event_types": [
+    "APNEA-OBSTRUCTIVE",
+    "APNEA-CENTRAL",
+    "APNEA-MIXED",
+    "HYPOPNEA-OBSTRUCTIVE",
+    "HYPOPNEA-CENTRAL",
+    "HYPOPNEA-MIXED",
+    "DESAT",
+    "ACTIVITY-MOVE",
+    "SIGNAL-ARTIFACT",
+    "SIGNAL-QUALITY-LOW"
+  ],
+  "expressions": {
+    "ind_start": "int(np.round((start - SIGNAL_START) / 0.005))",
+    "ind_end": "int(np.round((start + dur - SIGNAL_START) / 0.005))",
+    "SIGNAL_START": "header['startdate'].timestamp()"
+  },
+  "grid_hz": 200
+}

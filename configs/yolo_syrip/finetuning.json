@@ -1,0 +1,19 @@
+{
+  "ultralytics_version": "8.3.199",
+  "seed": 2026,
+  "device": "cpu",
+  "threads": 4,
+  "image_size": 320,
+  "batch_size": 2,
+  "weights": {
+    "url": "https://huggingface.co/Ultralytics/YOLO11/resolve/main/yolo11n-pose.pt",
+    "sha256": "869e83fcdffdc7371fa4e34cd8e51c838cc729571d1635e5141e3075e9319dc0"
+  },
+  "view_manifest_sha256": "fea2c696e82800965baf7ffa674aa42035d7d9f1cdb10a66e25741aa45bb2d43",
+  "diagnostic_manifest_sha256": "ec6339e39313ee94f8de62aaf4894396e1f8c98bf99227c10b6fb8c36297cd1f",
+  "optimizer": {"lr": 0.001, "weight_decay": 0.0005},
+  "loss": {"box": 7.5, "pose": 12.0, "kobj": 1.0, "cls": 0.5, "dfl": 1.5},
+  "diagnostic": {"epochs": 100, "max_steps": 200, "seconds": 1800, "freeze_layers": 0},
+  "fit": {"epochs": 5, "max_steps": 360, "seconds": 3600, "freeze_layers": 10, "final_lr_factor": 0.1},
+  "evaluation": {"candidate_confidence": 0.001, "diagnostic_confidence": 0.25, "nms_iou": 0.7, "max_det": 300, "match_iou": 0.5, "pck_threshold": 0.1}
+}

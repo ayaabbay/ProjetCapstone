@@ -1,0 +1,83 @@
+{
+  "version": "finalization-v1",
+  "seed": 2026,
+  "training_enabled": false,
+  "image_normalization": {
+    "source": "fixed_pretrained_ImageNet_RGB_not_fitted_dataset_statistics",
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  },
+  "datasets": {
+    "syrip": {
+      "manifest": "reports/phase4/syrip/v1/view_manifest.csv",
+      "model": "YOLO11n-Pose",
+      "cohort": "real",
+      "size_hw": [
+        320,
+        320
+      ],
+      "target": "COCO17_xyv_and_clipped_source_box",
+      "test_pixels_enabled": false
+    },
+    "mini": {
+      "manifest": "reports/phase2d/v3/mini_rgbd_validated_manifest.csv",
+      "model": "pose_backbone_with_new_25_head",
+      "size_hw": [
+        256,
+        192
+      ],
+      "target": "25_indexed_2D_coordinates_in_transformed_raster",
+      "roi": "full_synthetic_raster_not_detector",
+      "anatomical_mapping_verified": false,
+      "metric_3d_verified": false
+    },
+    "face": {
+      "manifest": "reports/phase2d/v3/infanface_manifest.csv",
+      "model": "HRNet-W18_adult300W_initialization",
+      "size_hw": [
+        256,
+        256
+      ],
+      "target": "68_MultiPIE_coordinates_in_transformed_raster",
+      "roi": "full_image_exploratory_not_original_benchmark_crop",
+      "official_heatmap_decoder_parity_verified": false
+    },
+    "air": {
+      "manifest": "reports/phase2d/v3/air400_manifest.csv",
+      "model": "MobileNetV3-Small_GRU64",
+      "size_hw": [
+        96,
+        96
+      ],
+      "window_s": 8,
+      "output_fps": 10,
+      "alignment": "official_clip_linear",
+      "target": "80_original_HDF5_interpolated_values",
+      "physiological_clock_verified": false
+    },
+    "robin": {
+      "manifest": "reports/preprocessing_final/robin_psg_manifest.csv",
+      "model": "MOMENT-small_new_dense_head",
+      "clock": "official_author_200hz_v1",
+      "window_s": 30,
+      "input_hz": 200,
+      "model_hz": 16,
+      "valid_samples": 480,
+      "model_samples": 512,
+      "patch_len": 8,
+      "target_type": "APNEA-CENTRAL",
+      "target_aggregation": "any_positive_source_sample_cell_overlapping_half_open_model_bin",
+      "missing_annotation": "NaN_false_mask_never_negative",
+      "physiological_clock_verified": false,
+      "resampling": "centred_FIR251_Kaiser_beta5_cutoff8Hz_then_linear_sampling;zero_extended_edges"
+    }
+  }
+}

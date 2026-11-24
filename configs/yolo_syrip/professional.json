@@ -1,0 +1,33 @@
+{
+  "historical_config_sha256": "66b1020e8878a34204be40a3e649494208932e9863e369d172f3250763d1d3ef",
+  "partition_manifests_sha256": {
+    "train": "e7d0836dadf04c3d70d0b33c76bdc7affc01b830ee43aaeece84a997b39f45cf",
+    "validation": "fd9ef2cfb4af37152d1459f2d9f158377cf5a5b6631fc8bba35ae3fa52d5a821"
+  },
+  "historical_best_sha256": "689ee8417bdda955c182dca145eaadd0eb890e9bfdc048836787b0e0d63d268b",
+  "expected_reference": {
+    "pose_ap": 0.45954076784320436,
+    "box_ap": 0.7790641233174979,
+    "pck": 0.6400560224089635,
+    "matched": 42
+  },
+  "early_updates": [1, 8, 24],
+  "early_signal": {"pose_ap_at_72_min": 0.23, "matched_at_72_min": 38},
+  "selection": {
+    "epoch_end_only": true,
+    "pose_ap_strictly_above_coco": true,
+    "pck_at_least_coco": true,
+    "matched_at_least_coco": true,
+    "difficult_joint_suffixes": ["elbow", "wrist", "knee", "ankle"],
+    "joint_error_allowed_relative_increase": 0.2,
+    "joint_error_allowed_minimum_pixels": 10
+  },
+  "experiments": {
+    "A": {"reference": "historical_fit", "initial_lr": 0.0001},
+    "B": {"reference": "A", "batchnorm_running_stats": "freeze_all", "batchnorm_affine": "unchanged", "requires_explicit_authorization": true},
+    "C": {"reference": "best_controlled_A_or_B", "warmup_updates": 24, "warmup_start_factor": 0.1, "requires_explicit_authorization": true},
+    "D": {"reference": "best_controlled_prior", "trainable_module_indices": [23], "freeze_dfl": true, "requires_explicit_authorization": true}
+  },
+  "minimum_free_disk_gib": 3,
+  "disk_reserve_mib": 192
+}

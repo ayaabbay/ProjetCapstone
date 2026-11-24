@@ -1,0 +1,36 @@
+{
+  "status": "blocked_dataset_integrity",
+  "initial_checkpoint": "weights/yolo11n-pose.pt",
+  "initial_checkpoint_sha256": "869e83fcdffdc7371fa4e34cd8e51c838cc729571d1635e5141e3075e9319dc0",
+  "requires_released_dataset_manifest": true,
+  "imgsz": 640,
+  "seed": 2026,
+  "precision": "float32",
+  "accelerator_policy": "qualify_mps_first_then_measure_cpu",
+  "batch_policy": {"candidates": [2, 4], "choose_after_training_step_memory_probe": true},
+  "optimizer": {"name": "AdamW", "lr": 0.0001, "weight_decay": 0.0005},
+  "scheduler": {"name": "cosine", "final_factor": 0.1, "warmup_start_factor": 0.1, "warmup_epochs": 2},
+  "max_epochs": 100,
+  "early_stopping": {"metric": "infant_real_pose_ap50_95", "patience_epochs": 18,
+                     "start_after_final_unfreeze": true},
+  "freeze_dfl": true,
+  "batchnorm": {"running_statistics": "frozen_initially", "affine": "trainable_in_unfrozen_modules"},
+  "stages": [
+    {"epochs": [1, 5], "trainable_module_indices": [23], "max_lr_factor": 1},
+    {"epochs": [6, 20], "trainable_module_indices": [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23], "max_lr_factor": 0.5},
+    {"epochs": [21, 100], "trainable_module_indices": "all_except_dfl", "max_lr_factor": 0.2}
+  ],
+  "augmentation_train_only": {
+    "horizontal_flip_probability": 0.5,
+    "brightness_relative_range": [0.92, 1.08],
+    "contrast_relative_range": [0.92, 1.08],
+    "rotation_degrees": [-5, 5],
+    "translation_fraction": [-0.03, 0.03],
+    "scale": [0.95, 1.05],
+    "affine_policy": "revert_transform_if_valid_instance_or_labeled_point_leaves_raster",
+    "mosaic": 0,
+    "mixup": 0
+  },
+  "checkpoint": {"inference_snapshot_every_epoch": true, "keep_latest_optimizer_scheduler_rng": true},
+  "minimum_free_disk_gib": 3
+}
