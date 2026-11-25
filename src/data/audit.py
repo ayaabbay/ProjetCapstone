@@ -10,7 +10,6 @@ from pathlib import Path
 from threading import Semaphore
 
 import cv2
-import h5py
 import numpy as np
 import pandas as pd
 
@@ -53,28 +52,6 @@ def inspect_video(path: Path, full=False) -> dict:
         cap.release()
 
 
-def inspect_hdf5(path: Path) -> dict:
-    require_local(path)
-    datasets = {}
-    with h5py.File(path, "r") as handle:
-        def visit(name, obj):
-            if isinstance(obj, h5py.Dataset):
-                # Les annotations observées sont petites. Lire par blocs si de futurs HDF5 sont volumineux.
-                finite, total = 0, 0
-                if obj.ndim == 0:
-                    blocks = [obj[()]]
-                else:
-                    blocks = (obj[start:start + 65536] for start in range(0, obj.shape[0], 65536))
-                for block in blocks:
-                    values = np.asarray(block)
-                    total += values.size
-                    finite += int(np.isfinite(values).sum()) if np.issubdtype(values.dtype, np.number) else values.size
-                datasets[name] = {"shape": list(obj.shape), "dtype": str(obj.dtype), "values": total,
-                                  "nonfinite": total - finite, "attrs": {k: str(v) for k, v in obj.attrs.items()}}
-        handle.visititems(visit)
-        return {"hdf5_datasets": json.dumps(datasets), "hdf5_attrs": json.dumps({k: str(v) for k, v in handle.attrs.items()})}
-
-
 def inspect_file(path: Path, full_video=False) -> dict:
     require_local(path)
     suffix = path.suffix.lower()
@@ -89,8 +66,6 @@ def inspect_file(path: Path, full_video=False) -> dict:
     if suffix in VIDEO_EXTENSIONS:
         with VIDEO_SLOTS:
             return {"check": "video", **inspect_video(path, full_video)}
-    if suffix in {".h5", ".hdf5"}:
-        return {"check": "hdf5_all_datasets_read", **inspect_hdf5(path)}
     if suffix == ".json":
         json.loads(path.read_text(encoding="utf-8"))
         return {"check": "json_parsed"}
@@ -118,11 +93,6 @@ def inspect_file(path: Path, full_video=False) -> dict:
     if suffix == ".txt":
         pd.read_csv(path, sep="\t")
         return {"check": "tsv_parsed"}
-    if suffix == ".edf":
-        from .neonatal_psg_loader import read_edf_header
-        header = read_edf_header(path)
-        return {"check": "edf_header_and_length", "edf_channels": len(header["channels"]),
-                "duration_s": header["duration_s"], "edf_size_matches": header["size_matches"]}
     path.read_bytes()  # lecture seulement ; aucun format inconnu n'est déclaré validé
     return {"check": "bytes_read_format_unvalidated"}
 
@@ -149,8 +119,6 @@ def run_audit(root=None, reports="reports", full_video=False, workers=8):
                 if stat.st_size == 0:
                     raise ValueError("Fichier vide")
                 row.update(inspect_file(path, full_video))
-                if row.get("edf_size_matches") is False:
-                    raise ValueError("Longueur EDF incompatible avec son en-tête")
                 after = path.stat()
                 if (stat.st_size,stat.st_mtime_ns) != (after.st_size,after.st_mtime_ns):
                     raise ValueError("Source modifiée pendant l'audit")

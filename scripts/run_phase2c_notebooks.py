@@ -8,7 +8,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 OUT=ROOT/"reports/phase2c/v1"
 os.environ.update(TORCH_DEVICE_BACKEND_AUTOLOAD="0",PYTHONDONTWRITEBYTECODE="1",
-                  MPLCONFIGDIR=str(OUT/".matplotlib"),MNE_DONTWRITE_HOME="true",
+                  MPLCONFIGDIR=str(OUT/".matplotlib"),
                   JUPYTER_DATA_DIR=str(OUT/".jupyter"),JUPYTER_RUNTIME_DIR=str(OUT/".jupyter/runtime"),
                   IPYTHONDIR=str(OUT/".ipython"))
 import nbformat
@@ -33,9 +33,9 @@ def run():
         row={"notebook":str(path.relative_to(ROOT)),"executed":str(destination.relative_to(ROOT)),"status":"passed",
              "seconds":round(time.monotonic()-start,3),"code_cells":sum(c.cell_type=="code" for c in book.cells)}
         rows.append(row)
-        write_json(OUT/"notebook_execution.json",{"status":"passed" if len(rows)==5 else "running","notebooks":rows})
+        write_json(OUT/"notebook_execution.json",{"status":"passed" if len(rows)==2 else "running","notebooks":rows})
         print(row,flush=True)
-    if len(rows)!=5:raise ValueError("Expected five Phase 2C notebooks")
+    if len(rows)!=2:raise ValueError("Expected two Phase 2C notebooks")
 
 
 if __name__=="__main__":run()

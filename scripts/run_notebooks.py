@@ -11,7 +11,6 @@ os.environ.setdefault("IPYTHONDIR",str(ROOT/"reports/.ipython"))
 os.environ.setdefault("JUPYTER_CONFIG_DIR",str(ROOT/"reports/.jupyter"))
 os.environ.setdefault("JUPYTER_DATA_DIR",str(ROOT/"reports/.jupyter_data"))
 os.environ.setdefault("JUPYTER_RUNTIME_DIR",str(ROOT/"reports/.jupyter_runtime"))
-os.environ.setdefault("MNE_DONTWRITE_HOME","true")
 os.environ.setdefault("PYTHONDONTWRITEBYTECODE","1")
 os.environ.setdefault("XDG_CACHE_HOME",str(ROOT/"reports/.cache"))
 sys.dont_write_bytecode=True

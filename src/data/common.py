@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DATASETS = ("AIR_400", "MINI-RGBD_web", "syrip", "infanface-public", "neonatal_robin_polysomnography")
+DATASETS = ("MINI-RGBD_web", "syrip")
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"}
 VIDEO_EXTENSIONS = {".mp4", ".avi", ".mov", ".mkv"}
 

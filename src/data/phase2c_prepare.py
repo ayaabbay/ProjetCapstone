@@ -1,6 +1,6 @@
 """Build Phase 2C v1 only. Run: python -m src.data.phase2c_prepare.
 
-Reuses Phase 1 and 2A audits, revalidates targeted samples and fingerprints
+Reuses Phase 1 pose audits, revalidates targeted samples and fingerprints
 consumed sources. It never opens dataless files or rewrites earlier results.
 """
 from __future__ import annotations
@@ -9,7 +9,6 @@ import hashlib
 import json
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
-import re
 
 import cv2
 import numpy as np
@@ -17,10 +16,7 @@ import pandas as pd
 
 from .common import PROJECT_ROOT, data_root, dataset_root, is_local, sha256, write_json, check_disk_space
 from .syrip_loader import load_annotations, keypoints, infer_group
-from .infanface_loader import load_labels, landmarks
 from .mini_rgbd_loader import load_joints, tpose_manifest
-from .neonatal_psg_loader import load_annotations as load_psg_annotations
-from .phase2c_psg import native_header, tal_clock_probe, read_native_segment
 from .phase2c_common import OUT, rgb, in_bounds, mini_role, digest_role, validate_splits
 
 
@@ -230,91 +226,6 @@ def grouped_pose_partitions(syr, mini_frame):
     return both.loc[both.dataset.eq("syrip"),syr.columns.tolist()+["group_id","role"]], both.loc[both.dataset.eq("mini_rgbd"),mini_frame.columns.tolist()+["group_id","role"]].loc[:,lambda f:~f.columns.duplicated()]
 
 
-def face(sources):
-    root=dataset_root("infanface-public")
-    digest=sources.fingerprint(root/"labels.csv")
-    labels=load_labels()
-    rows=[]
-    for i,r in enumerate(labels.to_dict("records")):
-        path=f"images/{r['image-set']}/{r['filename']}"
-        im,info=sources.image(root/path)
-        p=landmarks(r)
-        good=in_bounds(p,info["width"],info["height"])
-        role="train" if r["partition"]=="infanface-train" else "test"
-        # File provenance hints do not establish participant identity.
-        original=str(r["filename"])
-        match=re.match(r"(.+?)[._-](?:Still|frame)\d+",original,re.IGNORECASE)
-        group="FACE:source_hint:"+r["image-set"]+":"+match.group(1) if match else "FACE:unknown_subject:"+path
-        rows.append({"sample_id":"face:"+path,"image":path,"label_row":i,"annotation_file":"labels.csv",
-                     "annotation_sha256":digest,"original_split":r["partition"],"subpartition":r.get("subpartition",""),
-                     "group_id":group,"role":role,"subject_identity_verified":False,
-                     "eligible":bool(good.all()),"exclusion_reason":"" if good.all() else "landmarks_outside_actual_image",
-                     "landmark_count":68,"points_in_bounds":int(good.sum()),
-                     **{k:r.get(k,"") for k in ["turned","occluded","expressive","tilted"]},**info})
-    f=pd.DataFrame(rows)
-    # Keep official reference membership intact; exclude train content known in test.
-    for key in ["sha256","pixel_sha256","group_id"]:
-        bad=set(f.loc[f.role.eq("test"),key])
-        idx=f.index[f.role.eq("train") & f[key].isin(bad)]
-        f.loc[idx,"eligible"]=False
-        f.loc[idx,"exclusion_reason"]="known_link_to_official_test"
-    validate_splits(f)
-    return f
-
-
-def air(sources):
-    f=pd.read_csv(PROJECT_ROOT/"reports/air400_clean_manifest.csv",keep_default_na=False)
-    f["role"]=f.subject_folder.map(lambda s: "test" if s=="S01" else "validation" if s=="S02" else "train")
-    f["eligible"]=f.eligible_exploration
-    f["sample_id"]=f.video
-    f["original_split"]=f.split
-    f["phase2c_scope"]="exploratory_official_clip_linear_identities_unverified"
-    root=dataset_root("AIR_400")
-    for r in f.to_dict("records"):
-        for key,hashkey in [("video","video_sha256"),("label","label_sha256")]:
-            if is_local(root/r[key]) and sources.fingerprint(root/r[key])!=r[hashkey]:
-                raise ValueError("AIR 2A source hash mismatch")
-    validate_splits(f)
-    return f
-
-
-def robin(sources):
-    root=dataset_root("neonatal_robin_polysomnography")
-    prior=pd.read_csv(PROJECT_ROOT/"reports/neonatal_psg_checks.csv",dtype={"recording":str},keep_default_na=False).set_index("recording")
-    rows,channels,events,probes=[],[],[],[]
-    files=sorted(root.glob("signals*.edf"))
-    for i,file in enumerate(files):
-        rid=file.stem.removeprefix("signals")
-        digest=sources.fingerprint(file)
-        h=native_header(file)
-        tal=tal_clock_probe(file,h)
-        probes.append({"recording":rid,**tal})
-        channels.extend({"recording":rid,**c} for c in h["channels"])
-        ann=root/f"annotations{rid}.txt"
-        local=is_local(ann)
-        row={"recording":rid,"sample_id":"ROBIN:"+rid,"edf":file.name,"sha256":digest,
-             "annotations":ann.name,"annotations_local":local,"annotations_sha256":sources.fingerprint(ann) if local else "",
-             "duration_s":h["duration_s"],"group_id":"ROBIN:"+rid,"subject_identity_verified":False,
-             "role":"train" if i<13 else "validation" if i<16 else "test",
-             "eligible":tal["status"]=="matches_header_sparse","exclusion_reason":"" if tal["status"]=="matches_header_sparse" else "EDF_clock_review",
-             "event_supervision_eligible":False,"event_alignment":"blocked_external_clock_unverified",
-             "constant_channels_phase1":prior.loc[rid,"constant_channels"]}
-        if local:
-            a=load_psg_annotations(ann,h)
-            row.update(events=len(a),events_outside_edf=int((~a.within_edf).sum()),
-                       max_annotation_end_s=float(a.end_s.max()))
-            a["timestamp"]=a.timestamp.astype(str)
-            events.extend({"recording":rid,**v,"usable_as_aligned_target":False} for v in a.to_dict("records"))
-        read_native_segment(file)  # bounded 10 s Thorax/Abdomen smoke check
-        rows.append(row)
-    pd.DataFrame(channels).to_csv(OUT/"manifests/robin_channels.csv",index=False)
-    pd.DataFrame(events).to_csv(OUT/"manifests/robin_external_events_unaligned.csv",index=False)
-    write_json(OUT/"robin_internal_clock_probes.json",probes)
-    frame=pd.DataFrame(rows).astype(object).fillna("")
-    validate_splits(frame)
-    return frame
-
-
 def run():
     (OUT/"manifests").mkdir(parents=True,exist_ok=True)
     check_disk_space(PROJECT_ROOT)
@@ -325,8 +236,6 @@ def run():
             "syrip_original_test":"reference immutable; linked training-origin samples quarantined",
             "geometry_policy":"quarantine dimensions mismatch or labeled out-of-bounds; do not auto-correct",
             "unknown_source_policy":"per-image content groups; subject independence NOT established",
-            "air":"2A loader; one illustrative outer fold S01=test,S02=validation,others=train; 2B nested folds preserved",
-            "robin":"001..013 train,014..016 validation,017..019 test; whole-recording only; external event supervision blocked",
             "model_compatibility":"explicit size/time/normalization; no model or weights selected"}
     path=OUT/"preparation_policy.json"
     if path.exists() and json.loads(path.read_text())!=policy:
@@ -340,7 +249,7 @@ def run():
     # Remove Phase 1 group_id before deriving joint components.
     if "group_id" in mi: mi=mi.drop(columns="group_id")
     sy,mi=grouped_pose_partitions(sy,mi)
-    datasets={"syrip":sy,"mini_rgbd":mi,"infanface":face(sources),"air400":air(sources),"robin_psg":robin(sources)}
+    datasets={"syrip":sy,"mini_rgbd":mi}
     counts={}
     for name,f in datasets.items():
         validate_splits(f)

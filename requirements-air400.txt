@@ -1,2 +1,0 @@
-# Complément de phase 2A ; réutiliser l'environnement existant.
-torch>=2.5,<3

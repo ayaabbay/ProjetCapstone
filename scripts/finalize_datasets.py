@@ -25,7 +25,7 @@ from src.data.common import require_local, sha256, write_json, check_disk_space
 
 EXPECTED_EDITS={
     '.gitignore','README.md','requirements.txt','scripts/check_git_safety.py',
-    'src/data/robin_psg_experimental.py','reports/phase4/syrip/v1/dataset_view.py',
+    'reports/phase4/syrip/v1/dataset_view.py',
     'reports/phase4/syrip/v1/prepare_view.py','reports/phase4/syrip/v1/tests/test_preparation.py',
 }
 
@@ -118,10 +118,6 @@ def manifests(cfg, output):
             info[name]={}
         info[name].update({'path':c['manifest'],'sha256':sha256(p),'eligible':len(usable),
                            'roles':usable.groupby('role').size().to_dict()})
-        if name=='robin':
-            ann=usable.loc[usable.annotations_local.str.lower()=='true']
-            info[name]['annotated_roles']=ann.groupby('role').size().to_dict()
-            info[name]['missing_txt']=usable.loc[usable.annotations_local.str.lower()!='true','recording'].tolist()
         if name=='mini':
             source.extend(usable.to_dict('records'))
             from src.data.common import dataset_root,is_local,checked_path
@@ -162,12 +158,12 @@ def shape_tree(data):
 def batches(output):
     import numpy as np
     import torch
-    from src.data.model_inputs import load_dataset,vision_pose_inputs,air_mobilenet_inputs,robin_moment_inputs
+    from src.data.model_inputs import load_dataset,vision_pose_inputs
     from src.data.phase2c_common import make_loader
     from src.data.syrip_yolo import batch_loader
     torch.set_num_threads(1);torch.manual_seed(2026);np.random.seed(2026)
     result={};mini=None
-    for name in ['syrip','mini','face','air','robin']:
+    for name in ['syrip','mini']:
         start=time.monotonic();ds=load_dataset(name,'train',limit_records=1,verify_hashes=True)
         loader=batch_loader if name=='syrip'else make_loader
         try:
@@ -188,10 +184,7 @@ def batches(output):
             a=next(iter(loader(ds,batch_size=1,seed=2026)));available_pose=False
         b=next(iter(loader(ds,batch_size=1,seed=2026)))
         if not equal_tree(a,b):raise ValueError(f'Nonreproducible reader {name}')
-        if name in ['mini','face']:adapt=vision_pose_inputs(a,25 if name=='mini'else 68)
-        elif name=='air':adapt=air_mobilenet_inputs(a)
-        elif name=='robin':adapt=robin_moment_inputs(a)
-        else:adapt=a
+        adapt=vision_pose_inputs(a,25) if name=='mini' else a
         if name=='mini' and available_pose:mini=a
         result[name]={'role':'train','sample_count':1,'raw':shape_tree(a),'adapted':shape_tree(adapt),
             'seed':2026,'repeated_batch_identical':True,'model_instantiated':False,
@@ -202,7 +195,7 @@ def batches(output):
         print(f'{name}: train batch and masks passed',flush=True)
     # 2C MINI figure predates pose recovery; add just this missing control.
     if mini is None:
-        result['visualization']={'new_figure':False,'reason':'MINI pose now unavailable; existing RGB/depth and train-only SyRIP/face figures reused'}
+        result['visualization']={'new_figure':False,'reason':'MINI pose now unavailable; existing RGB/depth and train-only SyRIP figures reused'}
         return result
     import matplotlib.pyplot as plt
     im=mini['image'][0].permute(1,2,0).numpy();p=mini['keypoints'][0].numpy();m=mini['loss_mask'][0].numpy()
@@ -227,7 +220,6 @@ def main():
     if out.exists():raise SystemExit('Output already exists; refusing to overwrite prior evidence')
     check_disk_space(ROOT);out.mkdir(parents=True)
     os.environ.setdefault('MPLBACKEND','Agg');os.environ.setdefault('MPLCONFIGDIR',str(out/'.matplotlib'))
-    os.environ.setdefault('MNE_DONTWRITE_HOME','true')
     started=time.monotonic()
     from src.data.model_inputs import contracts
     write_json(out/'manifest_checks.json',manifests(contracts(),out))

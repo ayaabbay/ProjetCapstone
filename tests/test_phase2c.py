@@ -1,6 +1,4 @@
 """Geometry, leakage, native EDF calibration, missingness and real loading checks."""
-from pathlib import Path
-import json
 
 import cv2
 import numpy as np
@@ -11,10 +9,8 @@ import torch
 from src.data.common import is_local
 from src.data.phase2c_common import (OUT, letterbox, transform_points, image_tensor,
     masked_mse, validate_splits, manifest, make_loader)
-from src.data.phase2c_pose import SyRIPDataset, InfAnFaceDataset
+from src.data.phase2c_pose import SyRIPDataset
 from src.data.phase2c_mini import MINIRGBDDataset, load_tpose24
-from src.data.phase2c_psg import read_native_segment, native_header, RobinPSGDataset
-from src.data.phase2c_air import air_dataset, normalize_video
 from src.data.phase2c_prepare import provenance
 
 
@@ -53,8 +49,6 @@ def test_explicit_normalization():
     x=image_tensor(np.full((4,4,3),255,np.uint8),[.5]*3,[.5]*3)
     assert torch.all(x==1)
     with pytest.raises(ValueError): image_tensor(np.zeros((4,4,3),np.uint8),[0]*3,[0]*3)
-    video=torch.ones(2,3,4,5,6)
-    assert normalize_video(video,[.5]*3,[.5]*3).shape==video.shape
 
 
 @pytest.mark.parametrize("key",["group_id","sha256","pixel_sha256","sample_id"])
@@ -69,45 +63,7 @@ def test_youtube_time_query_not_new_group():
     assert provenance({"image_source":"https://www.youtube.com/watch?v=abc&t=20s"},"a","x")==provenance({"image_source":"youtube.com/watch?v=abc"},"b","y")
 
 
-def write_edf(path):
-    """Two records, three channels at 4,4,2 Hz; exact digital/physical fixture."""
-    fields=[("label",16,["Thorax","Abdomen","Slow"]), ("transducer",80,[""]*3),
-            ("unit",8,["uV","u","m"]), ("physical_min",8,[-100,-100,-100]),
-            ("physical_max",8,[100,100,100]),("digital_min",8,[-1000]*3),
-            ("digital_max",8,[1000]*3),("prefilter",80,[""]*3),
-            ("samples",8,[4,4,2]),("reserved",32,[""]*3)]
-    base=b"".join(str(v).ljust(n).encode() for v,n in [(0,8),("",80),("",80),("01.01.23",8),("00.00.00",8),(1024,8),("",44),(2,8),(1,8),(3,4)])
-    header=b"".join(str(v).ljust(n).encode() for _,n,vals in fields for v in vals)
-    with path.open("wb") as stream:
-        stream.write(base+header)
-        for rec in range(2):
-            for c,spr in enumerate([4,4,2]):
-                stream.write(np.arange(rec*spr,(rec+1)*spr,dtype="<i2").tobytes())
-
-
-def test_native_edf_calibration_and_record_boundary(tmp_path):
-    p=tmp_path/"fixture.edf";write_edf(p)
-    sample=read_native_segment(p,start_s=.5,duration_s=1.)
-    np.testing.assert_allclose(sample["signal"][0],[.2,.3,.4,.5],atol=1e-5)
-    assert sample["units"]==["uV","u"] and sample["sfreq_hz"]==4
-    assert native_header(p)["size_matches"]
-    with pytest.raises(ValueError,match="one native"):read_native_segment(p,["Thorax","Slow"],0,1)
-    with pytest.raises(ValueError,match="out-of-range"):read_native_segment(p,start_s=1.5,duration_s=1)
-    with pytest.raises(ValueError,match="sample grid"):read_native_segment(p,start_s=.1,duration_s=1)
-
-
-def test_missing_channel_is_not_zero(tmp_path):
-    p=tmp_path/"fixture.edf";write_edf(p)
-    sample=read_native_segment(p,["Thorax","Absent"],0,1)
-    assert torch.isnan(sample["signal"][1]).all() and not sample["signal_mask"][1].any()
-    with pytest.raises(ValueError):read_native_segment(p,["Absent"],0,1)
-
-
-def test_psg_supervised_events_blocked():
-    with pytest.raises(ValueError,match="BLOCKED"): RobinPSGDataset(supervised_events=True)
-
-
-@pytest.mark.parametrize("name",["air400","syrip","mini_rgbd","infanface","robin_psg"])
+@pytest.mark.parametrize("name",["syrip","mini_rgbd"])
 def test_actual_partitions(name):
     assert validate_splits(manifest(name))
 
@@ -120,10 +76,9 @@ def test_joint_mini_syrip_partition_is_consistent():
 
 
 @pytest.mark.parametrize("cls,shape,n",[(SyRIPDataset,(2,3,64,64),17),
-                                       (InfAnFaceDataset,(2,3,64,64),68),
                                        (MINIRGBDDataset,(2,3,64,64),25)])
 def test_real_pose_batches(cls,shape,n):
-    ds=cls(size=(64,64),verify_hashes=True,**({"require_pose":False} if cls is MINIRGBDDataset else {}))
+    ds=cls(role="train",size=(64,64),verify_hashes=True,**({"require_pose":False} if cls is MINIRGBDDataset else {}))
     b=next(iter(make_loader(ds)))
     assert b["image"].shape==shape and b["keypoints"].shape==(2,n,2)
     assert torch.isfinite(b["image"]).all()
@@ -141,15 +96,6 @@ def test_real_pose_batches(cls,shape,n):
                 assert b["loss_mask"][index].any()
 
 
-def test_real_psg_batch_no_false_negative_labels():
-    ds=RobinPSGDataset(duration_s=2,stride_s=10)
-    b=next(iter(make_loader(ds)))
-    assert b["signal"].shape==(2,2,1000)
-    assert b["signal_mask"].all() and not b["event_mask"].any()
-    assert torch.isnan(b["event_target"]).all()
-    assert b["metadata"][0]["alignment_verified"] is False
-
-
 def test_tpose_separate_schema(tmp_path):
     # Synthetic fixture only: unavailable original T-poses are not opened.
     p=tmp_path/"tpose.txt"
@@ -160,16 +106,8 @@ def test_tpose_separate_schema(tmp_path):
     with pytest.raises(ValueError,match="25 lignes"):load_joints(p)
 
 
-def test_real_air_batch_unchanged_convention():
-    ds=air_dataset(role="test",image_size=(32,32),window_s=2)
-    from src.data.air400_dataset import make_dataloader
-    b=next(iter(make_dataloader(ds,batch_size=2)))
-    assert b["video"].shape==(2,3,20,32,32) and b["respiration"].shape==(2,20)
-    assert ds.alignment=="official_clip_linear"
-
-
 def test_seeded_loader_reproducible():
-    ds=SyRIPDataset(size=(32,32))
+    ds=SyRIPDataset(role="train",size=(32,32))
     a=next(iter(make_loader(ds,shuffle=True,seed=42)))
     b=next(iter(make_loader(ds,shuffle=True,seed=42)))
     assert [r["sample_id"] for r in a["metadata"]]==[r["sample_id"] for r in b["metadata"]]
@@ -178,16 +116,13 @@ def test_seeded_loader_reproducible():
 
 def test_source_disappears_after_manifest(monkeypatch):
     import src.data.phase2c_common as common
-    ds=SyRIPDataset(size=(32,32))
+    ds=SyRIPDataset(role="train",size=(32,32))
     def missing(path): raise FileNotFoundError("dataless guard")
     monkeypatch.setattr(common,"require_local",missing)
     with pytest.raises(FileNotFoundError,match="dataless guard"): ds[0]
 
 
 def test_no_original_split_membership_changed():
-    f=manifest("infanface")
-    assert f.original_split.value_counts().to_dict()=={"infanface-train":210,"infanface-test":200}
-    assert not (f[f.original_split.eq("infanface-test")].role!="test").any()
     s=manifest("syrip_original_reference")
     assert s.original_split.value_counts().to_dict()=={"train_pre_infant":4057,"train_infant":1200,"validate_infant":100}
     assert len(manifest("syrip_unannotated"))==300

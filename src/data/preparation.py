@@ -17,11 +17,8 @@ def assert_group_disjoint(frame, group_column="group_id", split_column="split_ro
 
 def prepare_metadata(out, inventory):
     records = []
-    configs = [("AIR_400", "air400_manifest.csv", "video", "split"),
-               ("MINI-RGBD_web", "mini_rgbd_manifest.csv", "rgb", "split"),
-               ("syrip", "syrip_manifest.csv", "image", "split"),
-               ("infanface-public", "infanface_manifest.csv", "image", "partition"),
-               ("neonatal_robin_polysomnography", "neonatal_psg_manifest.csv", "edf", "split")]
+    configs = [("MINI-RGBD_web", "mini_rgbd_manifest.csv", "rgb", "split"),
+               ("syrip", "syrip_manifest.csv", "image", "split")]
     for dataset, filename, path_column, split_column in configs:
         path = out / filename
         if not path.exists():
@@ -31,10 +28,10 @@ def prepare_metadata(out, inventory):
             if not row[path_column]:
                 continue
             original = row[split_column]
-            role = "train" if original in ("train_infant", "train_pre_infant", "infanface-train") else "test" if original in ("validate_infant", "infanface-test") else "unassigned"
+            role = "train" if original in ("train_infant", "train_pre_infant") else "test" if original in ("validate_infant",) else "unassigned"
             records.append({"dataset": dataset, "path": dataset + "/" + row[path_column], "group_id": row["group_id"],
                             "original_split": original, "split_role": role,
-                            "subject_identity_verified": row.get("subject_identity_verified",dataset!="AIR_400" and not row["group_id"].startswith(("unknown_subject:","COCO:"))),
+                            "subject_identity_verified": row.get("subject_identity_verified",not row["group_id"].startswith(("unknown_subject:","COCO:"))),
                             "group_identity_level": "source_image_only" if row["group_id"].startswith("COCO:") else "subject_unknown" if row["group_id"].startswith("unknown_subject:") else "sequence_provenance" if row["group_id"].startswith("MINI:") else "subject_directory_or_recording",
                             "preparation_status": row.get("preparation_status", "review_required"),
                             "training_authorized_in_phase1": False})

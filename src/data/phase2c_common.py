@@ -26,7 +26,7 @@ def mini_role(sequence):
 
 def manifest(name):
     return pd.read_csv(OUT / "manifests" / f"{name}.csv", keep_default_na=False,
-                       dtype={"sequence": str, "frame_id": str, "recording": str})
+                       dtype={"sequence": str, "frame_id": str})
 
 
 def rgb(path):
