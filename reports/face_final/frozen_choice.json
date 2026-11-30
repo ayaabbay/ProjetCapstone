@@ -1,0 +1,91 @@
+{
+  "frozen_at_local": "2026-11-27T13:32:51.505689+00:00",
+  "selected_checkpoint": {
+    "path": "weights\\face_hrnet_best.pth",
+    "sha256": "45c0e91c135328f5793fb49918201563e4b21c25abb442b3afb76ec737066f61"
+  },
+  "training_config": {
+    "path": "configs\\face_finetune.json",
+    "sha256": "9c134b9f0f2495ff59ac12c6e0a7e1ecd4afbfed2dfb0b6e6ba98370b08631bf",
+    "values": {
+      "seed": 2026,
+      "paths": {
+        "pretrained": "weights/HR18-300W.pth",
+        "best_checkpoint": "weights/face_hrnet_best.pth",
+        "last_checkpoint": "weights/face_hrnet_last.pth",
+        "history_csv": "reports/face_finetune/history.csv",
+        "reports_dir": "reports/face_finetune"
+      },
+      "model": {
+        "num_landmarks": 68
+      },
+      "crop": {
+        "out_size": 256,
+        "margin": 1.3
+      },
+      "augmentation": {
+        "enabled": true,
+        "rotation_deg": 30,
+        "scale_jitter": 0.25,
+        "shift_jitter": 0.1,
+        "flip_probability": 0.5,
+        "grayscale_probability": 0.3,
+        "contrast_range": [
+          0.15,
+          1.5
+        ],
+        "brightness_range": [
+          -0.4,
+          0.3
+        ],
+        "noise_std_range": [
+          0.0,
+          0.04
+        ],
+        "blur_probability": 0.2,
+        "blur_sigma_range": [
+          0.1,
+          0.8
+        ]
+      },
+      "training": {
+        "epochs": 60,
+        "batch_size": 8,
+        "learning_rate": 0.0001,
+        "milestones": [
+          30,
+          50
+        ],
+        "scheduler_gamma": 0.1,
+        "weight_decay": 0.0,
+        "num_workers": 0
+      },
+      "smoke": {
+        "sample_count": 16,
+        "iterations": 30
+      }
+    }
+  },
+  "evaluation_contract": {
+    "role": "test",
+    "expected_retained_images": 199,
+    "crop_margin": 1.3,
+    "input_size": 256,
+    "normalization": {
+      "mean": [
+        0.485,
+        0.456,
+        0.406
+      ],
+      "std": [
+        0.229,
+        0.224,
+        0.225
+      ]
+    },
+    "nme_interocular_indices": [
+      36,
+      45
+    ]
+  }
+}
