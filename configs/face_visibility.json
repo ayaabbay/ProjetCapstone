@@ -1,0 +1,89 @@
+{
+  "seed": 2026,
+  "model": {
+    "num_landmarks": 68,
+    "visible_bias": 2.0,
+    "localization_checkpoint": "weights/face_hrnet_best.pth"
+  },
+  "crop": {
+    "out_size": 256,
+    "margin": 1.3
+  },
+  "training": {
+    "epochs": 40,
+    "batch_size": 8,
+    "num_workers": 0,
+    "cpu_threads": 4,
+    "localization_learning_rate": 0.00005,
+    "visibility_learning_rate": 0.0005,
+    "milestones": [
+      25,
+      35
+    ],
+    "scheduler_gamma": 0.1,
+    "visibility_loss_lambda": 0.1,
+    "occlusion_probability": 0.5,
+    "face_region_probability": 0.6,
+    "regions": [
+      "nose",
+      "mouth",
+      "lower_face"
+    ],
+    "levels": [
+      "full",
+      "partial"
+    ],
+    "textures": [
+      "flat_gray",
+      "fabric"
+    ],
+    "partial_area_fraction": 0.4,
+    "visibility_pos_weight_min": 0.5,
+    "visibility_pos_weight_max": 5.0
+  },
+  "selection": {
+    "maximum_clean_nme_median": 0.0558,
+    "regions": [
+      "nose",
+      "mouth",
+      "lower_face"
+    ],
+    "levels": [
+      "full"
+    ],
+    "photometries": [
+      "color",
+      "ir_like"
+    ],
+    "textures": [
+      "flat_gray",
+      "fabric"
+    ],
+    "target_false_alarm_rate": 0.05,
+    "folds": 5
+  },
+  "final_evaluation": {
+    "textures": [
+      "patch_copy"
+    ],
+    "regions": [
+      "nose",
+      "mouth",
+      "lower_face"
+    ],
+    "photometry": "ir_like",
+    "level": "full",
+    "bootstrap_iterations": 2000
+  },
+  "paths": {
+    "training_dir": "reports/face_visibility/model_training",
+    "best_checkpoint": "weights/face_vis_best.pth",
+    "last_checkpoint": "weights/face_vis_last.pth",
+    "smoke_checkpoint": "weights/face_vis_smoke.pth",
+    "pretrained_localization": "weights/face_hrnet_best.pth"
+  },
+  "smoke": {
+    "sample_count": 16,
+    "iterations": 30
+  }
+}
