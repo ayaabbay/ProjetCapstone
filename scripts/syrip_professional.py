@@ -95,76 +95,45 @@ def epoch_lr(initial, final_factor, epoch, epochs):
 
 
 def data_validation(train, validation, cfg):
+    """Validate the published COCO17 release without opening the raw mixed JSON."""
     from ultralytics.data.augment import LetterBox
+    from src.data.syrip_release import authorize, read_label
 
     size = cfg["image_size"]
     box_transform = LetterBox((size, size), auto=False)
-    allowed = "annotations/person_keypoints_train_infant.json"
-    require({row["annotation_file"] for row in [*train.rows, *validation.rows]} == {allowed},
-            "Unexpected COCO annotation source")
-    source = read_json(SOURCE / allowed)
-    images = {image["id"]: image for image in source["images"]}
-    annotations = {}
-    for ann in source["annotations"]:
-        annotations.setdefault(ann["image_id"], []).append(ann)
-
-    evidence = {}
+    result = {}
     for dataset in (train, validation):
         role = dataset.rows[0]["role"]
         stats = {"count": len(dataset), "groups": len({r["group_id"] for r in dataset.rows}),
-                 "visibility": [0, 0, 0], "clipped_boxes": 0, "count_mismatches": [],
-                 "max_label_rounding_px": 0., "max_inverse_error_px": 0.}
-        for index, row in enumerate(dataset.rows):
-            sample_id = int(row["sample_id"].rsplit(":", 1)[1])
-            record = images[sample_id]
-            require(len(annotations[sample_id]) == 1, f"Unexpected instance count for {sample_id}")
-            ann = annotations[sample_id][0]
-            width, height = int(row["width"]), int(row["height"])
-            require((record["width"], record["height"], record["file_name"], record["is_synthetic"])
-                    == (width, height, Path(row["image"]).name, False), f"COCO file mismatch {sample_id}")
-            require((ann["id"], ann["category_id"]) == (int(float(row["annotation_id"])), 1),
-                    f"Annotation identity mismatch {sample_id}")
-            link = OUT / row["view_image"]
-            require(link.is_symlink() and link.resolve() == checked_path(SOURCE, row["image"]),
-                    f"Wrong view link {sample_id}")
-            label = original_label(row)
-            expected = normalize(ann["bbox"], ann["keypoints"], width, height)
-            require(np.allclose(label, expected, rtol=0, atol=5.1e-11),
-                    f"YOLO label differs from COCO {sample_id}")
+                 "visibility": [0, 0, 0], "max_inverse_error_px": 0.}
+        for idx, row in enumerate(dataset.rows):
+            signed = authorize(row)
+            require(row["role"] == role, "Mixed role in professional preflight")
+            label = read_label(signed)
             points = label[5:].reshape(17, 3)
             mask = points[:, 2] > 0
-            count = int(mask.sum())
-            if ann["num_keypoints"] != count:
-                stats["count_mismatches"].append(sample_id)
-            stats["visibility"] = [n + int((points[:, 2] == v).sum()) for v, n in enumerate(stats["visibility"])]
-            stats["clipped_boxes"] += row["clipped"] == "True"
-            raw_pixels = np.asarray(ann["keypoints"]).reshape(17, 3)[mask, :2]
-            label_xy = points[mask, :2] * [width, height]
-            stats["max_label_rounding_px"] = max(stats["max_label_rounding_px"],
-                                                 float(np.abs(raw_pixels - label_xy).max()))
-            sample = dataset[index]
-            actual = sample["keypoints"][0].numpy()
+            sample = dataset[idx]
             require(np.array_equal(sample["supervision_mask"][0].numpy(), mask)
                     and np.array_equal(sample["visible_mask"][0].numpy(), points[:, 2] == 2),
-                    f"Visibility mismatch for {sample_id}")
+                    "Visibility mismatch in the signed release")
             transform = sample["affine"].numpy()
-            inverse = np.linalg.inv(transform)
-            xy = np.c_[actual[mask, :2].astype(float) * size, np.ones(count)]
-            point_error = float(np.abs((xy @ inverse.T)[:, :2] - label_xy).max())
+            px = sample["keypoints"][0].numpy()[mask, :2].astype(float) * size
+            recovered = (np.c_[px, np.ones(len(px))] @ np.linalg.inv(transform).T)[:, :2]
+            source_size = np.array([int(row["width"]), int(row["height"])])
+            reference = points[mask, :2] * source_size
+            error = float(np.abs(recovered - reference).max())
+            xywh = label[1:5] * np.tile(source_size, 2)
             box = sample["boxes"][0].numpy().astype(float) * size
-            xywh = label[1:5] * [width, height, width, height]
-            recovered_box = np.r_[(box[:2] - transform[:2, 2]) / transform[0, 0], box[2:] / transform[0, 0]]
-            require(max(point_error, float(np.abs(recovered_box - xywh).max())) < .001,
-                    f"Geometry round-trip exceeds subpixel tolerance for {sample_id}")
-            stats["max_inverse_error_px"] = max(stats["max_inverse_error_px"], point_error)
-            flipped = flip_normalized(*flip_normalized(label[1:5], points))
-            require(np.allclose(flipped[0], label[1:5]) and np.allclose(flipped[1], points),
-                    f"Double flip changes annotation {sample_id}")
-            rgb = np.rint(sample["image"].numpy().transpose(1, 2, 0) * 255).astype(np.uint8)
-            require(np.array_equal(box_transform(image=raw_bgr(row)), rgb[..., ::-1]),
-                    f"Ultralytics resize differs for {sample_id}")
-        evidence[role] = stats
-    return evidence
+            converted = np.r_[(box[:2] - transform[:2, 2]) / transform[0, 0], box[2:] / transform[0, 0]]
+            require(max(error, float(np.abs(converted - xywh).max())) < .001,
+                    "Geometry round-trip exceeds one thousandth of a pixel")
+            stats["max_inverse_error_px"] = max(stats["max_inverse_error_px"], error)
+            stats["visibility"] = [n + int((points[:, 2] == v).sum()) for v, n in enumerate(stats["visibility"])]
+            image = np.rint(sample["image"].numpy().transpose(1, 2, 0) * 255).astype(np.uint8)
+            require(np.array_equal(box_transform(image=raw_bgr(row)), image[..., ::-1]),
+                    "Ultralytics resize differs from the signed release")
+        result[role] = stats
+    return result
 
 
 def intersection_over_union(box, detection):

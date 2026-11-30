@@ -1,0 +1,21 @@
+{
+  "mini_rgbd": {
+    "evaluation_scope": "Held-out synthetic sequence 01 only. Never open the reserved split.",
+    "steps": [
+      "Measure the frozen ImageNet backbone with the same seeded new 25-channel head at epoch 0.",
+      "Train the heatmap head and lateral projections. Evaluate on the same validation sequence.",
+      "Unfreeze only the last five MobileNetV2 blocks, preserving BatchNorm statistics. Compare to the frozen-backbone epochs on the same validation sequence.",
+      "If justified by results, compare a matched RGB-only baseline with training-time relative depth or 3D auxiliary supervision. Establish scale and visibility semantics first."
+    ],
+    "selection": "Maximize PCK at 0.05 times the diagonal of the original raster. Break ties by lower NME. Report coverage, RMSE and joint pixel errors.",
+    "clean_inference": "Measure latency from an RGB array through affine preprocessing, model and inverse decoding. No depth or 3D input."
+  },
+  "future_syrip_transfer": {
+    "status": "proposed_not_executed",
+    "cohort": "Keep the frozen SyRIP real validation and reserved split. Enforce separation by provenance, MINI sequence and composite scene before mixing domains.",
+    "supervised": "On identical real SyRIP splits compare ImageNet-direct against MINI-pretrained. Transfer the shared feature weights and 12 anatomically supported heatmap channels via anatomy.json to a COCO17 head; supervise the remaining face channels with genuine real annotations only.",
+    "domain_only": "Qualify the 1,617 designated synthetic and 408 COCO candidate images for provenance, consent or usage rights, assignment and scene disjointness. Use domain tags only, with zero pose supervision.",
+    "adversarial_ablation": "Compare transfer without and with a balanced domain discriminator, holding the pose labels, budget, seed and validation metrics fixed. Warm up the discriminator against detached frozen features, then use an explicit nonzero domain coefficient with a bounded ramp and freeze discriminator parameters during the feature update.",
+    "comparability": "Record adversarial settings explicitly. The released FiDIP YAMLs specify zero discriminator pretraining epochs and zero adversarial coefficient, and do not identify the settings used to produce each released weight file."
+  }
+}

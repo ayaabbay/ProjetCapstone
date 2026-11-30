@@ -1,0 +1,11 @@
+{
+  "source": "runs/finetuning/mini-fit-v1/best_resume.pt",
+  "source_sha256": "6f46c2d5d21cd8419df991a7e7bcd64ada78d8ab2fde13861922a7a31735409d",
+  "decoder": "historical_local3",
+  "first_backbone_block": 0,
+  "head_lr": 0.000025,
+  "backbone_lr": 0.000003,
+  "epochs": 8,
+  "patience": 3,
+  "minimum_improvement_pck10": 0.005
+}

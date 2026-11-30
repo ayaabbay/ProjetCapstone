@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revue SyRIP</title>
+<style>
+body { font: 16px system-ui; color: #152226; background: #f3f5f6; max-width: 1280px; margin: 32px auto; padding: 0 20px; }
+main { display: grid; gap: 24px; grid-template-columns: minmax(300px,1fr) minmax(310px,360px); align-items: start; }
+canvas { width: 100%; height: auto; background: #243238; cursor: crosshair; }
+section { background: white; padding: 16px; }
+label { display: block; margin: 10px 0; }
+button, select, input { font: inherit; }
+input[type=number] { width: 75px; }
+@media(max-width: 760px) { main { grid-template-columns: 1fr; } }
+</style>
+<h1>Revue des annotations SyRIP</h1>
+<label>Image <select id="case"></select></label>
+<p id="note"></p>
+<main>
+<canvas id="canvas"></canvas>
+<section>
+<label><input id="original" type="checkbox" checked> Afficher les repères d’origine en orange</label>
+<label>Articulation <select id="joint"></select></label>
+<label>Visibilité <select id="vis"><option value="2">Visible</option><option value="1">Cachée mais localisable</option><option value="0">Inobservable</option></select></label>
+<p>Cliquer sur l’image pour déplacer le point sélectionné.</p>
+<label>Boîte (centre x/y, largeur/hauteur) <span id="box"></span></label>
+<label>Identifiant de revue <input id="reviewer" autocomplete="off"></label>
+<label>Justification <input id="reason"></label>
+<label>Charger le JSON de première revue <input id="prior" type="file" accept=".json"></label>
+<button id="save">Exporter la revue</button>
+<p role="status" id="status"></p>
+</section>
+</main>
+<script>
+const cases = __CASES__, joints = __JOINTS__;
+const el = id => document.getElementById(id);
+const clone = x => JSON.parse(JSON.stringify(x));
+const canvas = el("canvas"), ctx = canvas.getContext("2d"), image = new Image();
+let c, points, box, previous = null, request = 0, dirty = false;
+const msg = value => el("status").textContent = value;
+for (const [i, item] of cases.entries()) el("case").add(new Option(item.id, i));
+for (const [i, name] of joints.entries()) el("joint").add(new Option(name, i));
+const boxInputs = boxFields();
+function boxFields() {
+  return Array.from({length:4}, (_,i) => {
+    const field = document.createElement("input");
+    field.type = "number"; field.step = "any"; field.setAttribute("aria-label", ["Centre x","Centre y","Largeur","Hauteur"][i]);
+    field.addEventListener("input", () => { box[i] = field.valueAsNumber; dirty = true; paint(); });
+    el("box").append(field); return field;
+  });
+}
+function paint() {
+  if (!image.complete || !image.naturalWidth) return;
+  ctx.drawImage(image,0,0,canvas.width,canvas.height);
+  const scale = canvas.width/c.width;
+  const layers = el("original").checked ? [[c.points,c.box,"#ffae52"],[points,box,"#36fff0"]] : [[points,box,"#36fff0"]];
+  for (const [points, box, color] of layers) {
+    const [x,y,w,h] = box.map(v=>v*scale);
+    ctx.strokeStyle=color; ctx.lineWidth=2; ctx.strokeRect(x-w/2,y-h/2,w,h);
+    ctx.fillStyle=color; ctx.font="13px system-ui";
+    points.forEach(([x,y,v],i)=>{
+      if (!v) return;
+      ctx.beginPath(); ctx.arc(x*scale,y*scale,i===+el("joint").value?6:3,0,Math.PI*2);
+      if(v===2) ctx.fill(); else ctx.stroke();
+      ctx.fillText(i+1,x*scale+8,y*scale);
+    });
+  }
+}
+function loadCase() {
+  c=cases[+el("case").value]; points=clone(c.points); box=clone(c.box);
+  previous=null; dirty=false; el("prior").value=""; el("reason").value=""; msg("");
+  el("note").textContent=c.review;
+  canvas.width=Math.min(900,c.width); canvas.height=Math.round(canvas.width*c.height/c.width);
+  boxInputs.forEach((field,i)=>field.value=box[i]); updateJoint();
+  const token=++request; image.onload=()=>{ if(token===request) paint(); }; image.src="data:image/jpeg;base64,"+c.image;
+}
+function updateJoint(){ el("vis").value=points[+el("joint").value][2]; paint(); }
+el("case").onchange=loadCase; el("joint").onchange=updateJoint; el("original").onchange=paint;
+el("vis").onchange=()=>{
+  const idx=+el("joint").value, v=+el("vis").value;
+  if (v===0) points[idx]=[0,0,0];
+  else if (points[idx][2]===0) { msg("Placer le point sur l’image pour rétablir sa visibilité."); return; }
+  else points[idx][2]=v;
+  dirty=true; paint();
+};
+canvas.onclick=e=>{
+  const rect=canvas.getBoundingClientRect(), idx=+el("joint").value;
+  points[idx]=[(e.clientX-rect.left)*c.width/rect.width,(e.clientY-rect.top)*c.height/rect.height,+el("vis").value||2];
+  dirty=true; updateJoint();
+};
+function valid(values, coords) {
+  const [x,y,w,h]=values;
+  return values.length===4 && values.every(Number.isFinite) && w>0 && h>0 && x-w/2>=-1e-6 && x+w/2<=c.width+1e-6
+    && y-h/2>=-1e-6 && y+h/2<=c.height+1e-6 && coords.length===joints.length
+    && coords.every(([x,y,v])=>[0,1,2].includes(v) && (v?x>=0&&x<c.width&&y>=0&&y<c.height:x===0&&y===0));
+}
+el("prior").onchange=async()=>{
+  try {
+    const draft=JSON.parse(await el("prior").files[0].text());
+    if(draft.stage!=="first_review" || draft.id!==c.id || draft.sha256!==c.sha256 || !draft.reviewer
+        || !valid(draft.box,draft.points)) throw Error();
+    previous=draft; points=clone(draft.points); box=clone(draft.box);
+    boxInputs.forEach((field,i)=>field.value=box[i]); updateJoint(); msg("Première revue chargée. Utiliser un identifiant différent.");
+  } catch { msg("Ce fichier ne correspond pas à une première revue valide de cette image."); }
+};
+el("save").onclick=()=>{
+  const reviewer=el("reviewer").value.trim(), reason=el("reason").value.trim();
+  if (!reviewer || !reason || !valid(box,points) || (previous && previous.reviewer===reviewer)) {
+    msg("Contrôler la boîte, les points, la justification et l’identifiant distinct de seconde revue."); return;
+  }
+  const stage=previous?"second_review":"first_review";
+  const draft={schema:1,stage,id:c.id,sha256:c.sha256,reviewer,reason,box,points,edited:dirty,
+               previous,admission_status:"pending_adjudication"};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(draft,null,2)],{type:"application/json"}));
+  const download=document.createElement("a"); download.href=url; download.download=`syrip-${c.id}-${stage}.json`;
+  download.click(); setTimeout(()=>URL.revokeObjectURL(url),1000); msg("Revue exportée. Admission en attente d’arbitrage.");
+};
+loadCase();
+</script>

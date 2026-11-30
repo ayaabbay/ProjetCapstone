@@ -80,20 +80,15 @@ def test_missing_files_and_dataless_are_never_opened(tmp_path,monkeypatch):
 
 @local_view
 @pytest.mark.integration
-def test_every_label_matches_its_source_including_closed_test_metadata():
-    rows=csv_rows(OUT/'view_manifest.csv');cache={}
-    for r in rows:
-        if r['status']!='included':continue
-        path=SOURCE/r['annotation_file']
-        if str(path)not in cache:
-            assert sha(path)==r['annotation_sha256']
-            d=json.loads(local_bytes(path));cache[str(path)]={int(a['id']):a for a in d['annotations']}
-        a=cache[str(path)][int(float(r['annotation_id']))]
-        expected=normalize(a['bbox'],a['keypoints'],int(r['width']),int(r['height']))
-        actual=decode_label(local_bytes(OUT/r['label_path']).decode())
-        np.testing.assert_allclose(actual,expected,atol=6e-11,rtol=0)
-        assert sha(OUT/r['label_path'])==r['label_sha256']
-        link=OUT/r['view_image'];assert link.is_symlink()and link.resolve()==path.parents[1]/r['image']
+def test_every_released_label_matches_the_pinned_normalized_export():
+    from src.data.syrip_release import read_label, released_rows
+
+    prepared = {r['sample_id']:r for r in csv_rows(OUT/'view_manifest.csv')}
+    for role in ('train','validation'):
+        for row in released_rows(role):
+            old = prepared[row['sample_id']]
+            assert old['role'] == role and old['label_sha256'] == row['derived_label_sha256']
+            np.testing.assert_array_equal(read_label(row), decode_label(local_bytes(OUT/old['label_path']).decode()))
 
 
 @local_view
@@ -125,8 +120,9 @@ def test_test_pixels_sealed_and_no_download_directives():
 @pytest.mark.integration
 def test_real_batches_and_loading_reproducibility():
     import torch
-    picks=[r['sample_id']for r in csv_rows(OUT/'overfit4_manifest.csv')]
-    ds=PreparedDataset(sample_ids=picks);assert len(ds)==4
+    from src.data.syrip_release import ReleasedPoseView
+    ds=ReleasedPoseView('train',320)
+    ds.rows = ds.rows[:4]
     aa=list(batch_loader(ds,seed=2026,shuffle=True));bb=list(batch_loader(ds,seed=2026,shuffle=True))
     for a,b in zip(aa,bb):
         assert a['image'].shape==(2,3,320,320)
@@ -134,7 +130,7 @@ def test_real_batches_and_loading_reproducibility():
         assert torch.equal(a['supervision_mask'],a['keypoints'][...,2]>0)
         assert torch.equal(a['visible_mask'],a['keypoints'][...,2]==2)
         for k in ['image','boxes','keypoints','content_mask','affine']:assert torch.equal(a[k],b[k])
-    v=next(iter(batch_loader(PreparedDataset('validation'),batch_size=2)))
+    v=next(iter(batch_loader(ReleasedPoseView('validation',320),batch_size=2)))
     assert v['image'].shape==(2,3,320,320)
 
 

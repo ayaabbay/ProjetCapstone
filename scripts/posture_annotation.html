@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revue des postures · NANNYCARE</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101a23;color:#edf2f4;font:16px system-ui,sans-serif}
+main{max-width:1190px;margin:auto;padding:25px}h1{font-size:25px;margin:0 0 18px}
+header,.actions{display:flex;gap:12px;align-items:end;flex-wrap:wrap}header{margin-bottom:16px}
+label{display:grid;gap:4px;font-size:14px}button,input,select,textarea{font:inherit;color:inherit;background:#203140;border:1px solid #526976;border-radius:7px;padding:9px}
+button{cursor:pointer}button:disabled{opacity:.45;cursor:default}button.primary{background:#d0ebdd;color:#11271f;font-weight:650}
+#layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(235px,1fr);gap:18px}
+figure{margin:0;background:#172530;border-radius:9px;align-self:start;overflow:hidden}img{display:block;width:100%;max-height:71vh;object-fit:contain}figcaption{padding:8px 12px}
+form{display:grid;gap:9px;background:#172530;padding:14px;border-radius:9px}
+#labels{display:grid;gap:9px}#status,#hint,#message{min-height:1.4em}#hint{color:#f1d795}#message{color:#ffddaa}
+small{color:#b9c9d4}[hidden]{display:none!important}
+@media(max-width:760px){#layout{grid-template-columns:1fr}}
+</style>
+<main>
+<h1>NANNYCARE · Revue des postures</h1>
+<header>
+<label>Identifiant de relecture<input id="reviewer" autocomplete="off" maxlength="120" required></label>
+<label>Étape<select id="phase"><option value="first">Première lecture</option><option value="second">Seconde lecture à l’aveugle</option><option value="metadata">Compléter la provenance</option></select></label>
+<button id="load" type="button">Charger la file</button>
+<span id="status" role="status"></span>
+</header>
+<div id="layout" hidden>
+<figure><img id="preview" alt="Image de développement à examiner"><figcaption id="caption"></figcaption></figure>
+<form id="form">
+<div id="labels">
+<label>Posture observée
+<select id="label"><option value="">Choisir</option><option value="supine">Dos · supine</option><option value="prone">Ventre · prone</option><option value="left_lateral">Flanc gauche</option><option value="right_lateral">Flanc droit</option><option value="lateral">Côté, flanc indéterminé</option><option value="unknown">Indéterminable · unknown</option></select></label>
+<label>Indice sur le tronc, le bassin ou le support<textarea id="evidence" rows="3" maxlength="3000"></textarea></label>
+<button id="reveal" type="button" hidden>Afficher la suggestion expérimentale</button>
+<div id="hint" role="status" hidden></div>
+</div>
+<label>Identifiant du sujet vérifié<input id="infant_id" maxlength="200"></label>
+<label>Identifiant de séquence vérifié<input id="sequence_id" maxlength="200"></label>
+<label>Référence des droits d’usage<input id="rights_reference" maxlength="300"></label>
+<small>Vous pouvez enregistrer une lecture avec une provenance incomplète. Deux lectures concordantes et une provenance renseignée sont nécessaires pour qualifier l’image.</small>
+<div class="actions"><button class="primary" type="submit">Enregistrer</button><button id="skip" type="button">Passer</button></div>
+</form>
+</div>
+<p id="message" role="alert"></p>
+</main>
+<script>
+const token="__TOKEN__", $=id=>document.getElementById(id);
+let active=null, excluded=[], context=null, provisional=null, revealed=false;
+async function api(endpoint, body) {
+  if(!context) throw new Error("Saisissez votre identifiant et chargez la file.");
+  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json","X-Review-Token":token},body:JSON.stringify({...context,...body})});
+  const data=await response.json();
+  if(!response.ok) throw new Error(data.error);
+  return data;
+}
+async function load() {
+  const answer=await api("/next",{excluded});
+  active=answer.item;
+  $("status").textContent=answer.remaining+" à traiter · "+answer.total+" dans la file";
+  $("layout").hidden=!active;
+  if(!active) { $("status").textContent += " · aucune image restante dans cette session"; return; }
+  $("form").reset();
+  provisional=null; revealed=false;
+  $("hint").hidden=true; $("hint").textContent="";
+  $("sequence_id").value=active.sequence_id; $("sequence_id").readOnly=!!active.sequence_id;
+  $("labels").hidden=context.phase==="metadata";
+  $("reveal").hidden=!active.suggestion_available;
+  $("reveal").disabled=true;
+  $("preview").src="/image?token="+token+"&sample="+encodeURIComponent(active.id);
+  $("caption").textContent=active.id+" · "+active.role+" · "+active.provenance_id;
+}
+function guarded(fn) { return async event=>{ if(event)event.preventDefault();$("message").textContent="";
+  try{await fn()}catch(err){$("message").textContent=err.message;} }; }
+$("load").onclick=guarded(async()=>{
+  context={reviewer:$("reviewer").value.trim(),phase:$("phase").value};
+  excluded=[]; await load();
+});
+for(const name of ["phase","reviewer"]) $(name).onchange=()=>{ active=null;context=null;$("layout").hidden=true;$("status").textContent=""; };
+for(const name of ["label","evidence"]) $(name).oninput=()=> {
+  $("reveal").disabled=!$("label").value||!$("evidence").value.trim()||revealed;
+};
+$("reveal").onclick=guarded(async()=>{
+  provisional=$("label").value;
+  const hint=await api("/hint",{sample:active.id,provisional});
+  if(hint){
+    revealed=true; $("reveal").disabled=true;$("hint").hidden=false;
+    $("hint").textContent="Suggestion à vérifier · "+hint.proposal+
+      (hint.model_score?" · score "+Math.round(100*Number(hint.model_score))+" %":"")+
+      (hint.torso_roll_deg?" · inclinaison "+hint.torso_roll_deg+"°":"");
+  }
+});
+$("skip").onclick=guarded(async()=>{excluded.push(active.id);await load();});
+$("form").onsubmit=guarded(async()=>{
+  const data={sample:active.id,provisional,suggestion_revealed:revealed};
+  for(const field of ["label","evidence","infant_id","sequence_id","rights_reference"]) data[field]=$(field).value.trim();
+  const answer=await api("/submit",data);
+  await load();
+  $("message").textContent=({qualified:"Image qualifiée.",pending_second_review:"Première lecture enregistrée.",
+    pending_provenance:"Deux lectures concordantes. Provenance à compléter.",disagreement:"Désaccord conservé hors entraînement."})[answer.status]
+    +(answer.blocker?" "+answer.blocker:"");
+});
+</script>
+</html>

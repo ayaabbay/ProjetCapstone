@@ -1,0 +1,31 @@
+{
+  "index_base": 0,
+  "coco17_order": "Identical COCO17 index order in the local SyRIP loader and official FiDIP loader.",
+  "body_evidence": "MINI-RGBD source joint mapping corroborated by published SyRIP source-aligned points. This evidence establishes an encoding correspondence, not validity of coordinates on composite JPEGs.",
+  "all_names_status": "Tentative SMIL/SMPL names where there is no corresponding COCO/SyRIP evidence.",
+  "coordinates": "joints_2Ddep: absolute (x, y) in pixels on the aligned 640x480 raster, x right and y down, followed by raw depth and ID. joints_3D: raw (X,Y,Z) and ID. Visibility is not encoded.",
+  "matches": [
+    {"name": "nose", "coco": 0, "mini": 24, "status": "approximate", "reason": "Numeric source match; rendered SMIL landmark and the visible COCO nose tip require independent semantic verification."},
+    {"name": "left_eye", "coco": 1, "mini": null, "status": "absent"},
+    {"name": "right_eye", "coco": 2, "mini": null, "status": "absent"},
+    {"name": "left_ear", "coco": 3, "mini": null, "status": "absent"},
+    {"name": "right_ear", "coco": 4, "mini": null, "status": "absent"},
+    {"name": "left_shoulder", "coco": 5, "mini": 16, "status": "homologous"},
+    {"name": "right_shoulder", "coco": 6, "mini": 17, "status": "homologous"},
+    {"name": "left_elbow", "coco": 7, "mini": 18, "status": "homologous"},
+    {"name": "right_elbow", "coco": 8, "mini": 19, "status": "homologous"},
+    {"name": "left_wrist", "coco": 9, "mini": 20, "status": "homologous"},
+    {"name": "right_wrist", "coco": 10, "mini": 21, "status": "homologous"},
+    {"name": "left_hip", "coco": 11, "mini": 1, "status": "homologous"},
+    {"name": "right_hip", "coco": 12, "mini": 2, "status": "homologous"},
+    {"name": "left_knee", "coco": 13, "mini": 4, "status": "homologous"},
+    {"name": "right_knee", "coco": 14, "mini": 5, "status": "homologous"},
+    {"name": "left_ankle", "coco": 15, "mini": 7, "status": "homologous"},
+    {"name": "right_ankle", "coco": 16, "mini": 8, "status": "homologous"}
+  ],
+  "mini_without_coco": {
+    "0": "pelvis", "3": "spine1", "6": "spine2", "9": "spine3", "10": "left_foot", "11": "right_foot",
+    "12": "neck", "13": "left_collar", "14": "right_collar", "15": "head", "22": "left_hand", "23": "right_hand"
+  },
+  "transfer_policy": "Transfer the 12 homologous output channels and shared backbone only. Leave nose and eyes/ears outside checkpoint channel transfer pending verification; use genuine labeled SyRIP instances. Group linked renders by MINI sequence and scene. Do not treat domain-only samples as pose supervision."
+}

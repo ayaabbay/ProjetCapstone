@@ -2,18 +2,19 @@ import numpy as np
 import pytest
 import torch
 
-from scripts.syrip_infer import load_image
-from src.data.syrip_finetuning import MANIFEST, SOURCE, loss_batch, pilot_views, settings
+from scripts.syrip_infer import read_image
+from src.data.syrip_finetuning import MANIFEST, SOURCE, loss_batch, settings
+from src.data.syrip_release import ReleasedPoseView
 from src.data.syrip_pose_metrics import image_diagnostics, summarize_diagnostics
 from src.data.syrip_yolo import batch_loader, csv_rows
 
 
 @pytest.mark.integration
-def test_finetuning_pilot_is_read_only_real_and_disjoint():
-    train, val, diagnostic = pilot_views(settings())
-    assert [len(ds) for ds in (train, val, diagnostic)] == [143, 42, 4]
-    assert {r["sample_id"] for r in diagnostic.rows} <= {r["sample_id"] for r in train.rows}
-    for ds in (train, val, diagnostic):
+def test_finetuning_release_is_read_only_real_and_disjoint():
+    train, val = [ReleasedPoseView(role, 320) for role in ("train","validation")]
+    assert [len(ds) for ds in (train, val)] == [139, 40]
+    assert {r["sample_id"] for r in train.rows}.isdisjoint(r["sample_id"] for r in val.rows)
+    for ds in (train, val):
         batch = next(iter(batch_loader(ds)))
         targets = loss_batch(batch)
         assert targets["img"].shape == (2, 3, 320, 320)
@@ -28,9 +29,8 @@ def test_inference_rejects_reserved_image_before_decoding(monkeypatch):
 
     row = next(r for r in csv_rows(MANIFEST) if r["role"] == "test")
     monkeypatch.setattr(infer.cv2, "imdecode", lambda *args: pytest.fail("Reserved pixels opened"))
-    monkeypatch.setattr(infer, "raw_bgr", lambda *args: pytest.fail("Reserved pixels opened"))
-    with pytest.raises(ValueError, match="authorized real SyRIP"):
-        load_image(SOURCE / row["image"], settings())
+    with pytest.raises(ValueError, match="Reserved|qualified real SyRIP"):
+        read_image(SOURCE / row["image"])
 
 
 def test_detection_misses_remain_in_point_denominator():

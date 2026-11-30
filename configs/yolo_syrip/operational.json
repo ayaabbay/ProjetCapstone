@@ -1,0 +1,43 @@
+{
+  "checkpoint": "runs/finetuning/syrip-aya-phase1-fit/best.pt",
+  "sha256": "452dca22b0975e67fb52cf9d3e8add9c317428cf007d6b0e1ee901d6a1068ae6",
+  "resolution": 320,
+  "person_score": 0.25,
+  "joint_score": 0.25,
+  "movement": {
+    "window_seconds": 1.0,
+    "max_gap_seconds": 0.35,
+    "min_joints": 5,
+    "min_window_seconds": 0.35,
+    "low_enter": 0.12,
+    "low_exit": 0.20,
+    "high_enter": 0.70,
+    "high_exit": 0.50,
+    "activity_persistence_seconds": 0.65,
+    "status_persistence_seconds": 0.55,
+    "minimum_usable_joints": 6,
+    "max_residual_torso": 0.55
+  },
+  "tracking": {
+    "method": "one_euro",
+    "ema_tau_seconds": 0.08,
+    "min_cutoff_hz": 1.5,
+    "beta": 8.0,
+    "derivative_cutoff_hz": 1.0,
+    "max_gap_seconds": 0.45,
+    "joint_hold_seconds": 0.18,
+    "box_max_jump": 0.8,
+    "joint_max_jump": 0.37
+  },
+  "validation": {
+    "scope": "independent RGB recordings with documented consent, rights and provenance",
+    "split_unit": "infant, household, recording source and scene",
+    "negatives": ["empty room", "adult only", "multiple people", "doll"],
+    "strata": ["daylight", "low light", "occlusion", "viewpoint", "supine", "prone", "lateral"],
+    "exclude_overlap": ["SyRIP training and development sources", "known COCO sources", "MINI-RGBD and FiDIP source groups"],
+    "overlap_checks": ["exact and raster hashes", "perceptual similarity", "source video identifiers", "manual review of candidate duplicates"],
+    "pose_metrics": ["OKS", "PCK", "missing points", "distal joints", "left-right swaps", "risk-coverage"],
+    "pipeline_metrics": ["false detections on negatives", "abstention", "ID switches", "capture-to-display latency", "FPS"],
+    "limitations": "The original COCO training membership and identities cannot be exhaustively checked locally. No independent cohort is available here."
+  }
+}

@@ -52,14 +52,8 @@ def pilot_views(cfg, *, partition_manifests=None):
         left, right = ({row[key] for row in ds.rows} for ds in (train, val))
         if "" in left | right or left & right:
             raise ValueError(f"Missing or shared train/validation field: {key}")
-    sources = {(row["annotation_file"], row["annotation_sha256"]) for row in all_rows}
-    for name, digest in sources:
-        path = checked_path(SOURCE, name)
-        source = local_bytes(path)
-        categories = json.loads(source)["categories"]
-        if (hashlib.sha256(source).hexdigest() != digest or len(categories) != 1
-                or categories[0]["name"] != "person" or tuple(categories[0]["keypoints"]) != COCO17):
-            raise ValueError("SyRIP COCO17 metadata or source hash differs")
+    # Publication-time category checks are recorded in the signed pilot manifest.
+    # A live check would open the mixed-role original COCO document.
     diag_rows = csv_rows(DIAGNOSTIC)
     train_rows = {row["sample_id"]: row for row in train.rows}
     if len(diag_rows) != 4 or len({row["group_id"] for row in diag_rows}) != 4:
@@ -74,6 +68,9 @@ def pilot_views(cfg, *, partition_manifests=None):
 
 
 def original_label(row):
+    if "derived_label" in row:
+        from .syrip_release import read_label
+        return read_label(row)
     path = checked_path(OUT, row["label_path"])
     blob = local_bytes(path)
     if hashlib.sha256(blob).hexdigest() != row["label_sha256"]:
@@ -82,6 +79,9 @@ def original_label(row):
 
 
 def raw_bgr(row):
+    if "derived_label" in row:
+        from .syrip_release import read_rgb
+        return cv2.cvtColor(read_rgb(row), cv2.COLOR_RGB2BGR)
     path = checked_path(SOURCE, row["image"])
     blob = validate_image_readonly(path, row["source_sha256"], (int(row["width"]), int(row["height"])))
     with Image.open(io.BytesIO(blob)) as image:

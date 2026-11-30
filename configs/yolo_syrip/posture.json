@@ -1,0 +1,23 @@
+{
+  "classes": ["supine", "prone", "lateral"],
+  "abstention_label": "unknown",
+  "minimum_confidence": 0.70,
+  "minimum_pose_points": 6,
+  "crop_expansion": 1.15,
+  "crop_hw": [224, 224],
+  "seed": 2026,
+  "train_epochs": 10,
+  "batch_size": 8,
+  "learning_rate": 0.0003,
+  "rf_estimators": 300,
+  "selection": {
+    "minimum_known_coverage": 0.75,
+    "minimum_known_class_recall": 0.50,
+    "minimum_unknown_rejection": 0.65,
+    "max_classifier_cpu_p95_ms": 25,
+    "primary": "Macro-F1 over the three known labels with abstentions penalized. Prefer the faster candidate when the macro-F1 difference is under 0.01.",
+    "stress_checks": ["different room", "different viewpoint", "occlusion", "darkness", "outside-box masking"],
+    "split_fields": ["infant_id", "sequence_id", "provenance_id", "scene_id"],
+    "validation_role": "a held-out development cohort with each class and ambiguous examples"
+  }
+}

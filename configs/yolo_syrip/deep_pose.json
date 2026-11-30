@@ -1,0 +1,17 @@
+{
+  "image_size": 480,
+  "batch_size": 4,
+  "seed": 2026,
+  "threads": 4,
+  "weight_decay": 0.0005,
+  "gradient_clip": 5.0,
+  "warmup_updates": 35,
+  "minimum_improvement": 0.002,
+  "patience_after_full_unfreeze": 8,
+  "minimum_full_epochs": 10,
+  "stages": [
+    {"name": "pose", "epochs": 5, "first_module": 23, "pose_lr": 0.00003, "neck_lr": 0.0, "backbone_lr": 0.0},
+    {"name": "neck", "epochs": 8, "first_module": 10, "pose_lr": 0.000025, "neck_lr": 0.00001, "backbone_lr": 0.0},
+    {"name": "backbone", "epochs": 17, "first_module": 0, "pose_lr": 0.000015, "neck_lr": 0.000007, "backbone_lr": 0.000003}
+  ]
+}

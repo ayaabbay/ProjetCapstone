@@ -321,4 +321,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit("Historical audit retired. See scripts/syrip_security_audit.py for the role-gated audit.")

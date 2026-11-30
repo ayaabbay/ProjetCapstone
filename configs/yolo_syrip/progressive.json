@@ -1,0 +1,33 @@
+{
+  "cohort": "syrip_real_audited_v1",
+  "audited_manifest_sha256": "cd622df4a51ee01f7b0c98566c7a03390351e9298f2163a70dcef975b9669256",
+  "train_count": 139,
+  "validation_count": 40,
+  "seed": 2026,
+  "device": "cpu",
+  "threads": 4,
+  "image_size": 320,
+  "batch_size": 2,
+  "weight_decay": 0.0005,
+  "gradient_clip_l2": 5.0,
+  "warmup_updates": 8,
+  "warmup_start_factor": 0.1,
+  "stages": [
+    {"name": "pose_head", "epochs": 2, "first_module": 23, "pose_lr": 0.00003, "neck_lr": 0.0, "backbone_lr": 0.0},
+    {"name": "upper_neck", "epochs": 2, "first_module": 16, "pose_lr": 0.00003, "neck_lr": 0.00001, "backbone_lr": 0.0},
+    {"name": "late_backbone", "epochs": 1, "first_module": 8, "pose_lr": 0.000015, "neck_lr": 0.000005, "backbone_lr": 0.000002}
+  ],
+  "early_check_update": 8,
+  "stop_if_below_coco": {"pose_ap_drop": 0.05, "pck_drop": 0.05, "extra_misses": 1},
+  "selection": {
+    "minimum_pose_ap_gain": 0.005,
+    "maximum_box_ap_drop": 0.02,
+    "difficult_joint_suffixes": ["elbow", "wrist", "knee", "ankle"],
+    "joint_error_allowed_relative_increase": 0.2,
+    "joint_error_allowed_minimum_pixels": 10
+  },
+  "max_updates": 350,
+  "seconds": 900,
+  "peak_rss_mib": 3072,
+  "disk_reserve_mib": 384
+}

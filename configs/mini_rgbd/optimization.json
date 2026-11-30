@@ -1,0 +1,59 @@
+{
+  "control": {
+    "run": "mini-opt-v1-control",
+    "initialization": "runs/finetuning/mini-fit-v1/best_resume.pt",
+    "initialization_sha256": "6f46c2d5d21cd8419df991a7e7bcd64ada78d8ab2fde13861922a7a31735409d",
+    "epochs": 5,
+    "head_lr": 0.0001,
+    "backbone_lr": 0.00001,
+    "first_backbone_block": 14,
+    "patience": 2,
+    "max_s": 2400,
+    "max_rss_mib": 2048,
+    "min_gain_pck10": 0.005,
+    "max_essential_pck10_drop": 0.02,
+    "max_essential_mean_error_growth_fraction": 0.05,
+    "max_essential_mean_error_growth_floor_px": 2.0
+  },
+  "grouped": {
+    "role": "train",
+    "method": "leave-one-sequence-out on the six training sequences",
+    "held_out_reference": "01",
+    "initialization": "ImageNet plus independently seeded new 25-point head for every fold",
+    "reporting": "Per-fold metrics; macro-average across sequences; resample sequences, not individual frames",
+    "execution": "prepared; no fold training performed"
+  },
+  "future_variants": [
+    {"id": "background_photo", "hypothesis": "Reduce dependence on background textures with train-only contrast, brightness and blur outside the verified silhouette.",
+     "only_if": "The diagnostic confirms off-silhouette predictions while reference coordinates are aligned. Qualify masks and match seed, initialization, optimizer and budget to control.",
+     "run": "mini-opt-v1-background-photo", "epochs": 1, "paired_control_epoch": 1,
+     "probability": 0.85, "contrast": [0.5, 1.0], "brightness_offset": [-0.12, 0.12],
+     "blur_sigma": [1.0, 4.0]},
+    {"id": "canvas_translation", "hypothesis": "Reduce dependence on fixed absolute image coordinates with modest train-only translations and the same affine applied to all points.",
+     "only_if": "Sequence-normalized poses overlap substantially or absolute coordinate bias is confirmed. Mask cropped points; no flip or label change. Match initialization and budget to control."}
+  ],
+  "transfer": {
+    "cohort": "Fixed existing 139 real SyRIP train and 40 real validation images",
+    "variant_a": "ImageNet backbone and new COCO17 head",
+    "variant_b": "Same MobileNetV2 architecture with selected MINI backbone, shared head features and only 12 verified channel weights",
+    "common": "Same seeded nonhomologous filters and full RGB frames without use of a ground-truth person crop. COCO v>0 is supervised; v=0 is excluded. Test data are closed.",
+    "input_hw": [192, 256],
+    "heatmap_hw": [48, 64],
+    "gaussian_sigma_heatmap": 1.5,
+    "seed": 2026,
+    "batch_size": 8,
+    "optimizer": "AdamW, fresh state in both arms",
+    "weight_decay": 0.0001,
+    "clip_grad_l2": 5.0,
+    "batchnorm": "Freeze running statistics from the first update in both arms",
+    "stages": [
+      {"epochs": 5, "first_backbone_block": 19, "head_lr": 0.001, "backbone_lr": 0.0},
+      {"epochs": 5, "first_backbone_block": 14, "head_lr": 0.00025, "backbone_lr": 0.00003}
+    ],
+    "max_updates_per_arm": 180,
+    "decoder": "historical_local3",
+    "selection": "Same fixed update horizon and matching seeds for A/B. Compare validation keypoint OKS and PCK on all 17 and the 12 verified corresponding joints. Report visible and occluded annotations separately, normalized errors and paired intervals using existing provenance groups. Judge the 40-image split as development validation.",
+    "yolo_reference": "Existing historical YOLO11n-Pose at 320, evaluated by its own detector/pose pipeline",
+    "execution": "prepare initialization states and check manifest provenance; do not run SyRIP fine-tuning"
+  }
+}

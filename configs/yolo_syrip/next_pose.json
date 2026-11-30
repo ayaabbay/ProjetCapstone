@@ -1,0 +1,25 @@
+{
+  "seed": 2026,
+  "real_train_frames": 139,
+  "real_validation_frames": 40,
+  "real_updates": 180,
+  "crop_expansion": 1.25,
+  "crop_border": "replicate",
+  "domain_lambda": 0.1,
+  "domains": {"syrip_infant_real": 0, "mini_rgbd_infant_synthetic": 1},
+  "arms": {
+    "E0": {"geometry": "full_frame", "initialization": "ImageNet", "existing": true},
+    "E1": {"geometry": "full_frame", "initialization": "MINI-RGBD", "existing": true},
+    "E2": {"geometry": "annotated_crop", "initialization": "B-mini before SyRIP", "domain_gradient": "none"},
+    "E3-control": {"geometry": "annotated_crop", "initialization": "ImageNet", "domain_gradient": "plain"},
+    "E3": {"geometry": "annotated_crop", "initialization": "ImageNet", "domain_gradient": "reverse"},
+    "E4": {"geometry": "annotated_crop", "initialization": "ImageNet", "domain_gradient": "reverse", "needs_qualified_extra_data": true}
+  },
+  "e2_selection": {"min_pck_gain": 0.005, "require_positive_paired_pck_ci": true, "max_essential_pck_drop": 0.02, "max_rmse_increase_px": 0, "max_p99_increase_px": 0, "max_hybrid_p95_ms": 66.67, "require_no_extra_outside_points": true},
+  "evaluation": {
+    "geometry": ["annotated_boxes", "frozen_YOLO_top_detection"],
+    "miss_policy": "An absent or unmatched detection counts as a pose miss in end-to-end evaluation.",
+    "confidence": "Measure joint ranking and detection presence separately. Obtain an independently qualified negative cohort before operational selection.",
+    "selection": "Compare paired group intervals and key-joint PCK, OKS, NME, RMSE, p99, out-of-box rate, lighting sensitivity, coverage and complete CPU latency. Measure low-light simulation separately from real night validation."
+  }
+}

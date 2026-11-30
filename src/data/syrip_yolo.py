@@ -13,6 +13,16 @@ FLIP17 = [0,2,1,4,3,6,5,8,7,10,9,12,11,14,13,16,15]
 
 def local_bytes(path):
     p=Path(path)
+    resolved = p.resolve()
+    if p.absolute().is_relative_to(SOURCE) or resolved.is_relative_to(SOURCE):
+        from .syrip_release import released_rows, verified_bytes
+
+        matches = [r for role in ("train", "validation") for r in released_rows(role)
+                   if SOURCE / r["image"] == p.absolute() == resolved]
+        if len(matches) != 1:
+            raise ValueError("Raw SyRIP file is outside the explicitly released development images")
+        item = matches[0]
+        return verified_bytes(SOURCE, item["image"], item["sha256"])
     if not p.is_file() or getattr(p.stat(),'st_flags',0) & 0x40000000:
         raise OSError(f'Unavailable; no hydration: {p}')
     return p.read_bytes()
@@ -121,6 +131,13 @@ class PreparedDataset:
         import torch
         from PIL import Image
         row=self.rows[index]
+        if self.source_root == SOURCE:
+            from .syrip_release import ReleasedPoseView, authorize
+
+            released = authorize(row)
+            view = ReleasedPoseView(released["corrected_role"], self.size)
+            i = next(i for i, record in enumerate(view.rows) if record["sample_id"] == row["sample_id"])
+            return view[i]
         from .common import checked_path
         p=checked_path(self.source_root,row['image'])
         blob=validate_image_readonly(p,row['source_sha256'],(int(row['width']),int(row['height'])))

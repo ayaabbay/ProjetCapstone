@@ -1,0 +1,31 @@
+{
+  "resolutions": [320, 480, 640],
+  "inference_p95_limit_ms": 33.3333333333,
+  "secondary_seeds": [2027, 2028],
+  "bootstrap_seed": 91723,
+  "bootstrap_replicates": 2000,
+  "seconds_per_training_run": 180,
+  "seconds_per_evaluation": 120,
+  "seconds_for_suite": 1800,
+  "peak_rss_mib": 2048,
+  "train_photo": {
+    "probability": 0.8,
+    "brightness": [0.55, 0.95],
+    "contrast": [0.85, 1.1],
+    "gamma": [1.05, 1.6],
+    "noise_std": [0.0, 0.025],
+    "blur_sigma": [0.0, 0.75]
+  },
+  "train_geometry": {
+    "rotation_degrees": [-7.0, 7.0],
+    "scale": [0.9, 1.1],
+    "horizontal_flip_probability": 0.5,
+    "min_box_fraction": 0.8,
+    "min_labeled_fraction": 0.85
+  },
+  "simulated_light": {
+    "seed": 32040,
+    "mild": {"brightness": 0.65, "contrast": 0.9, "gamma": 1.35, "noise_std": 0.012, "blur_sigma": 0.4},
+    "strong": {"brightness": 0.42, "contrast": 0.85, "gamma": 1.75, "noise_std": 0.022, "blur_sigma": 0.65}
+  }
+}

@@ -11,18 +11,17 @@ from src.data.syrip_finetuning import pilot_views, settings
 
 @pytest.mark.integration
 def test_professional_real_geometry():
-    _, cfg, sources = experiment_settings()
-    train, validation, _ = pilot_views(cfg, partition_manifests=sources)
+    from src.data.syrip_release import ReleasedPoseView
+    cfg = settings()
+    train, validation = (ReleasedPoseView(role,cfg["image_size"]) for role in ("train","validation"))
     result = data_validation(train, validation, cfg)
-    assert result["train"]["count"] == 143
-    assert result["validation"]["count"] == 42
-    assert result["train"]["groups"] == 102
+    assert result["train"]["count"] == 139
+    assert result["validation"]["count"] == 40
+    assert result["train"]["groups"] == 100
     assert result["validation"]["groups"] == 25
-    assert result["train"]["visibility"] == [5, 32, 2394]
-    assert result["validation"]["visibility"] == [0, 14, 700]
-    assert result["train"]["count_mismatches"] == [101, 116, 149]
-    assert result["train"]["clipped_boxes"] == 4
-    assert result["validation"]["clipped_boxes"] == 0
+    assert result["train"]["visibility"] == [5, 26, 2332]
+    assert result["validation"]["visibility"] == [0, 14, 666]
+    assert all(v["max_inverse_error_px"] < .001 for v in result.values())
 
 
 def test_professional_changes_only_initial_lr():
